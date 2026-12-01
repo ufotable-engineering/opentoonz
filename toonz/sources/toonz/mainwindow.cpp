@@ -2731,9 +2731,12 @@ void MainWindow::defineActions() {
                MenuViewCommandType, "shift_and_trace_no_shift");
   createToggle(MI_ShowShiftOrigin, QT_TR_NOOP("Show Shift Origin"), "", false,
                MenuViewCommandType, "");
+  createToggle(MI_HideCurrentDrawing, QT_TR_NOOP("Hide Current Drawing"), "",
+               false, MenuViewCommandType, "");
   CommandManager::instance()->enable(MI_EditShift, false);
   CommandManager::instance()->enable(MI_NoShift, false);
   CommandManager::instance()->enable(MI_ShowShiftOrigin, false);
+  CommandManager::instance()->enable(MI_HideCurrentDrawing, false);
   createAction(MI_ResetShift, QT_TR_NOOP("Reset Shift"), "",
                MenuViewCommandType, "shift_and_trace_reset");
   createToggle(MI_VectorGuidedDrawing, QT_TR_NOOP("Vector Guided Drawing"), "",

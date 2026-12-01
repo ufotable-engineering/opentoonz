@@ -439,6 +439,7 @@ public:
       cm->enable(MI_EditShift, checked);
       cm->enable(MI_NoShift, checked);
       cm->enable(MI_ShowShiftOrigin, checked);
+      cm->enable(MI_HideCurrentDrawing, checked);
       if (checked) {
         OnioniSkinMaskGUI::resetShiftTraceFrameOffset();
         // activate edit shift
@@ -450,6 +451,7 @@ public:
         // deactivate edit shift
         if (isChecked(MI_EditShift))
           TApp::instance()->getCurrentTool()->unsetPseudoTool();
+        cm->getAction(MI_HideCurrentDrawing)->setChecked(false);
       }
 
       //     cm->getAction(MI_NoShift)->setChecked(false);
@@ -488,6 +490,7 @@ public:
         TApp::instance()->getCurrentOnionSkin()->getOnionSkinMask();
     osm.setShiftTraceStatus(status);
     osm.setShowShiftOrigin(isChecked(MI_ShowShiftOrigin));
+    osm.setCurrentDrawingHidden(isChecked(MI_HideCurrentDrawing));
     osm.clearGhostFlipKey();
     TApp::instance()->getCurrentXsheet()->notifyXsheetChanged();
     TApp::instance()->getCurrentOnionSkin()->setOnionSkinMask(osm);
@@ -496,7 +499,8 @@ public:
 
 TShiftTraceToggleCommand shiftTraceToggleCommand(MI_ShiftTrace),
     editShiftToggleCommand(MI_EditShift), noShiftToggleCommand(MI_NoShift),
-    showShiftOriginCommand(MI_ShowShiftOrigin);
+    showShiftOriginCommand(MI_ShowShiftOrigin),
+    hideCurrentDrawingCommand(MI_HideCurrentDrawing);
 
 class TResetShiftTraceCommand final : public MenuItemHandler {
 public:

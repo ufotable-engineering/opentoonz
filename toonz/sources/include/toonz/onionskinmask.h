@@ -154,6 +154,8 @@ since underlying onion-skinned drawings must be visible.
   void setShiftOriginForcedWhileEditing(bool forced) {
     m_shiftOriginForcedWhileEditing = forced;
   }
+  bool isCurrentDrawingHidden() const { return m_currentDrawingHidden; }
+  void setCurrentDrawingHidden(bool hidden) { m_currentDrawingHidden = hidden; }
   bool isShiftTraceEnabled() const { return m_shiftTraceStatus != DISABLED; }
   bool isEditingShift() const { return m_shiftTraceStatus == EDITING_GHOST; }
   bool isShiftOriginHiddenWhileEditing() const {
@@ -217,6 +219,7 @@ private:
   ShiftTraceStatus m_shiftTraceStatus;
   bool m_showShiftOrigin;
   bool m_shiftOriginForcedWhileEditing = true;
+  bool m_currentDrawingHidden          = false;
   ShiftTraceAlignment m_shiftTrace;
   QList<int> m_ghostFlipKeys;  // If F1, F2 or F3 key is pressed, then only
                                // display the corresponding ghost
