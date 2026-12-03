@@ -137,6 +137,14 @@ int getPixelLength(double measuredLength, TMeasure *measure, double dpi,
   double inchValue = measure->getCurrentUnit()->convertFrom(measuredLength);
   return tround(inchValue * dpi);
 }
+
+//-----------------------------------------------------------------------------
+
+TPoint getFrameOffset(const TPoint &levelOffset, const TDimension &levelDim,
+                      const TDimension &frameDim) {
+  return levelOffset + TPoint((levelDim.lx - frameDim.lx) / 2,
+                              (levelDim.ly - frameDim.ly) / 2);
+}
 }  // namespace
 //=============================================================================
 // PeggingWidget
@@ -691,15 +699,6 @@ void CanvasSizePopup::onOkBtn() {
     return;
   }
 
-  if (dim.lx > newXValue || dim.ly > newYValue) {
-    int ret = DVGui::MsgBox(tr("The new canvas size is smaller than the "
-                               "current one.\nDo you want to crop the canvas?"),
-                            tr("Crop"), tr("Cancel"));
-    if (ret == 2) return;
-  }
-  close();
-
-  QApplication::setOverrideCursor(Qt::WaitCursor);
   PeggingPositions pegPos = m_pegging->getPeggingPosition();
   TDimension newDim(newXValue, newYValue);
 
@@ -719,6 +718,30 @@ void CanvasSizePopup::onOkBtn() {
   int i;
   std::vector<TFrameId> fids;
   m_sl->getFids(fids);
+
+  QApplication::setOverrideCursor(Qt::WaitCursor);
+  bool crop = false;
+  for (const TFrameId &fid : fids) {
+    TImageP img  = m_sl->getFullsampledFrame(fid, ImageManager::none);
+    TRasterP ras = img ? img->raster() : TRasterP();
+    if (!ras) continue;
+    TPoint framePos = getFrameOffset(pos, dim, ras->getSize());
+    if (!TRect(newDim).contains(ras->getBounds() + framePos)) {
+      crop = true;
+      break;
+    }
+  }
+  QApplication::restoreOverrideCursor();
+
+  if (crop) {
+    int ret = DVGui::MsgBox(tr("The new canvas size is smaller than the "
+                               "current one.\nDo you want to crop the canvas?"),
+                            tr("Crop"), tr("Cancel"));
+    if (ret == 2) return;
+  }
+  close();
+
+  QApplication::setOverrideCursor(Qt::WaitCursor);
   TUndoManager::manager()->beginBlock();
   for (i = 0; i < (int)fids.size(); i++) {
     TImageP img = m_sl->getFrame(fids[i], true);
@@ -734,7 +757,7 @@ void CanvasSizePopup::onOkBtn() {
       // TRop::addBackground(newRas,TPixel32::White);
       else
         newRas->clear();
-      newRas->copy(ras, pos);
+      newRas->copy(ras, getFrameOffset(pos, dim, ras->getSize()));
       TRasterImageP newImg(newRas);
       double xdpi, ydpi;
       ri->getDpi(xdpi, ydpi);
@@ -746,7 +769,7 @@ void CanvasSizePopup::onOkBtn() {
       TRasterP ras    = ti->getRaster();
       TRasterP newRas = ras->create(newDim.lx, newDim.ly);
       newRas->clear();
-      newRas->copy(ras, pos);
+      newRas->copy(ras, getFrameOffset(pos, dim, ras->getSize()));
       TRect box;
       TRop::computeBBox(newRas, box);
       TToonzImageP newImg(newRas, box);
