@@ -3395,8 +3395,7 @@ int SceneViewer::posToRow(const TPointD &p, double distance,
   int oldRasterizePli = TXshSimpleLevel::m_rasterizePli;
   TApp *app           = TApp::instance();
   OnionSkinMask osm   = app->getCurrentOnionSkin()->getOnionSkinMask();
-  // The current drawing takes the click even when hidden, otherwise the ghost
-  // drawn last would be picked wherever the two ghosts overlap
+  // A hidden current drawing still takes the click to keep the selected ghost
   osm.setCurrentDrawingHidden(false);
 
   TPointD pos = TPointD(p.x - width() / 2, p.y - height() / 2);
