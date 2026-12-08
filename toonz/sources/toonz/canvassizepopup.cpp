@@ -41,6 +41,16 @@
 
 namespace {
 
+// Saving removes the files of the level when its resolution changes, so all
+// the frames have to be in memory and flagged to be written back
+void loadFramesAsModified(TXshSimpleLevel *sl) {
+  std::vector<TFrameId> fids;
+  sl->getFids(fids);
+  for (const TFrameId &fid : fids) sl->getFrame(fid, true);
+}
+
+//-----------------------------------------------------------------------------
+
 class ResizeCanvasUndo final : public TUndo {
   TXshSimpleLevelP m_level;
   TFrameId m_fid;
@@ -99,6 +109,7 @@ public:
     IconGenerator::instance()->invalidate(m_level.getPointer(), m_fid);
     m_level->touchFrame(m_fid);
     if (m_isFirst) {
+      if (m_oldDim != m_newDim) loadFramesAsModified(m_level.getPointer());
       m_level->getProperties()->setImageRes(m_oldDim);
       IconGenerator::instance()->invalidateSceneIcon();
       TApp::instance()->getCurrentLevel()->notifyCanvasSizeChange();
@@ -111,6 +122,7 @@ public:
     IconGenerator::instance()->invalidate(m_level.getPointer(), m_fid);
     m_level->touchFrame(m_fid);
     if (m_isLast) {
+      if (m_oldDim != m_newDim) loadFramesAsModified(m_level.getPointer());
       m_level->getProperties()->setImageRes(m_newDim);
       IconGenerator::instance()->invalidateSceneIcon();
       TApp::instance()->getCurrentLevel()->notifyCanvasSizeChange();
@@ -755,7 +767,7 @@ void CanvasSizePopup::onOkBtn() {
   PeggingPositions pegPos = m_pegging->getPeggingPosition();
 
   int i;
-  std::vector<TFrameId> fids, otherFids;
+  std::vector<TFrameId> fids;
   m_sl->getFids(fids);
   if (m_selectedOnly->isChecked()) {
     std::map<TXshLevel *, std::set<TFrameId>> selection;
@@ -764,7 +776,7 @@ void CanvasSizePopup::onOkBtn() {
     std::vector<TFrameId> levelFids;
     levelFids.swap(fids);
     for (const TFrameId &fid : levelFids)
-      (selectedFids.count(fid) ? fids : otherFids).push_back(fid);
+      if (selectedFids.count(fid)) fids.push_back(fid);
     if (fids.empty()) {
       DVGui::warning(tr("No frames of the current level are selected."));
       return;
@@ -846,10 +858,7 @@ void CanvasSizePopup::onOkBtn() {
     m_sl->touchFrame(fids[i]);
   }
   TUndoManager::manager()->endBlock();
-  // Saving removes the files of the level when its resolution changes, so the
-  // frames left out have to be in memory and flagged to be written back
-  if (newLevelDim != dim)
-    for (const TFrameId &fid : otherFids) m_sl->getFrame(fid, true);
+  if (newLevelDim != dim) loadFramesAsModified(m_sl.getPointer());
   m_sl->getProperties()->setImageRes(newLevelDim);
   IconGenerator::instance()->invalidateSceneIcon();
   QApplication::restoreOverrideCursor();
