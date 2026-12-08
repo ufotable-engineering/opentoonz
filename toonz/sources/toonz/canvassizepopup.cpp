@@ -598,6 +598,12 @@ CanvasSizePopup::CanvasSizePopup()
   connect(m_relative, SIGNAL(toggled(bool)), this, SLOT(onRelative(bool)));
   addWidget(m_relative);
 
+  QPushButton *fitBtn = new QPushButton(tr("Fit to Largest Frame"), this);
+  fitBtn->setFixedHeight(DVGui::WidgetHeight);
+  fitBtn->setAutoDefault(false);
+  connect(fitBtn, SIGNAL(clicked()), this, SLOT(onFitToLargestFrame()));
+  addWidget(fitBtn);
+
   addSeparator(tr("Anchor"));
 
   m_pegging = new PeggingWidget(this);
@@ -671,6 +677,31 @@ void CanvasSizePopup::onRelative(bool toggled) {
     m_xSizeFld->setValue(dimLx);
     m_ySizeFld->setValue(dimLy);
   }
+}
+
+//-----------------------------------------------------------------------------
+
+void CanvasSizePopup::onFitToLargestFrame() {
+  std::vector<TFrameId> fids;
+  m_sl->getFids(fids);
+
+  QApplication::setOverrideCursor(Qt::WaitCursor);
+  TDimension dim(0, 0);
+  for (const TFrameId &fid : fids) {
+    TImageP img  = m_sl->getFullsampledFrame(fid, ImageManager::none);
+    TRasterP ras = img ? img->raster() : TRasterP();
+    if (!ras) continue;
+    dim.lx = std::max(dim.lx, ras->getLx());
+    dim.ly = std::max(dim.ly, ras->getLy());
+  }
+  QApplication::restoreOverrideCursor();
+  if (dim.lx == 0 || dim.ly == 0) return;
+
+  m_relative->setChecked(false);
+  TPointD dpi  = m_sl->getDpi();
+  QString unit = m_unit->currentData().toString();
+  m_xSizeFld->setValue(getMeasuredLength(dim.lx, m_xMeasure, dpi.x, unit));
+  m_ySizeFld->setValue(getMeasuredLength(dim.ly, m_yMeasure, dpi.y, unit));
 }
 
 //-----------------------------------------------------------------------------

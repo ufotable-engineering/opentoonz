@@ -1121,6 +1121,10 @@ The change will automatically be reflected in this panel.</source>
         <translation>相対</translation>
     </message>
     <message>
+        <source>Fit to Largest Frame</source>
+        <translation>最大のフレームに合わせる</translation>
+    </message>
+    <message>
         <source>Anchor</source>
         <translation>基準位置</translation>
     </message>

@@ -91,6 +91,7 @@ public slots:
   void onOkBtn();
   void onSizeChanged();
   void onRelative(bool);
+  void onFitToLargestFrame();
   void onUnitChanged(int);
 };
 
