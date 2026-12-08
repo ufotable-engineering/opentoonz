@@ -140,10 +140,19 @@ int getPixelLength(double measuredLength, TMeasure *measure, double dpi,
 
 //-----------------------------------------------------------------------------
 
-TPoint getFrameOffset(const TPoint &levelOffset, const TDimension &levelDim,
-                      const TDimension &frameDim) {
-  return levelOffset + TPoint((levelDim.lx - frameDim.lx) / 2,
-                              (levelDim.ly - frameDim.ly) / 2);
+TPoint getFramePos(PeggingPositions pegPos, const TDimension &newDim,
+                   const TDimension &frameDim) {
+  TPoint pos;
+  if (pegPos == e01 || pegPos == e11 || pegPos == e21)
+    pos.x = (newDim.lx - frameDim.lx) * 0.5;
+  if (pegPos == e02 || pegPos == e12 || pegPos == e22)
+    pos.x = newDim.lx - frameDim.lx;
+
+  if (pegPos == e10 || pegPos == e11 || pegPos == e12)
+    pos.y = (newDim.ly - frameDim.ly) * 0.5;
+  if (pegPos == e00 || pegPos == e01 || pegPos == e02)
+    pos.y = newDim.ly - frameDim.ly;
+  return pos;
 }
 }  // namespace
 //=============================================================================
@@ -693,45 +702,29 @@ void CanvasSizePopup::onOkBtn() {
   newXValue     = newXValue > 0 ? newXValue : 1;
   newYValue     = newYValue > 0 ? newYValue : 1;
 
-  if ((relative && newXValue == 0 && newYValue == 0) ||
-      (!relative && dim.lx == newXValue && dim.ly == newYValue)) {
-    close();
-    return;
-  }
-
   PeggingPositions pegPos = m_pegging->getPeggingPosition();
   TDimension newDim(newXValue, newYValue);
-
-  TPoint pos;
-  if (pegPos == e00 || pegPos == e10 || pegPos == e20) pos.x = 0;
-  if (pegPos == e01 || pegPos == e11 || pegPos == e21)
-    pos.x = (newDim.lx - dim.lx) * 0.5;
-  if (pegPos == e02 || pegPos == e12 || pegPos == e22)
-    pos.x = newDim.lx - dim.lx;
-
-  if (pegPos == e20 || pegPos == e21 || pegPos == e22) pos.y = 0;
-  if (pegPos == e10 || pegPos == e11 || pegPos == e12)
-    pos.y = (newDim.ly - dim.ly) * 0.5;
-  if (pegPos == e00 || pegPos == e01 || pegPos == e02)
-    pos.y = newDim.ly - dim.ly;
 
   int i;
   std::vector<TFrameId> fids;
   m_sl->getFids(fids);
 
   QApplication::setOverrideCursor(Qt::WaitCursor);
-  bool crop = false;
+  bool resize = false, crop = false;
   for (const TFrameId &fid : fids) {
     TImageP img  = m_sl->getFullsampledFrame(fid, ImageManager::none);
     TRasterP ras = img ? img->raster() : TRasterP();
     if (!ras) continue;
-    TPoint framePos = getFrameOffset(pos, dim, ras->getSize());
-    if (!TRect(newDim).contains(ras->getBounds() + framePos)) {
-      crop = true;
-      break;
-    }
+    TDimension frameDim = ras->getSize();
+    if (frameDim != newDim) resize = true;
+    if (frameDim.lx > newDim.lx || frameDim.ly > newDim.ly) crop = true;
   }
   QApplication::restoreOverrideCursor();
+
+  if (!resize) {
+    close();
+    return;
+  }
 
   if (crop) {
     int ret = DVGui::MsgBox(tr("The new canvas size is smaller than the "
@@ -757,7 +750,7 @@ void CanvasSizePopup::onOkBtn() {
       // TRop::addBackground(newRas,TPixel32::White);
       else
         newRas->clear();
-      newRas->copy(ras, getFrameOffset(pos, dim, ras->getSize()));
+      newRas->copy(ras, getFramePos(pegPos, newDim, ras->getSize()));
       TRasterImageP newImg(newRas);
       double xdpi, ydpi;
       ri->getDpi(xdpi, ydpi);
@@ -769,7 +762,7 @@ void CanvasSizePopup::onOkBtn() {
       TRasterP ras    = ti->getRaster();
       TRasterP newRas = ras->create(newDim.lx, newDim.ly);
       newRas->clear();
-      newRas->copy(ras, getFrameOffset(pos, dim, ras->getSize()));
+      newRas->copy(ras, getFramePos(pegPos, newDim, ras->getSize()));
       TRect box;
       TRop::computeBBox(newRas, box);
       TToonzImageP newImg(newRas, box);
