@@ -1125,6 +1125,14 @@ The change will automatically be reflected in this panel.</source>
         <translation>最大のフレームに合わせる</translation>
     </message>
     <message>
+        <source>Selected Frames Only</source>
+        <translation>選択したフレームのみ</translation>
+    </message>
+    <message>
+        <source>No frames of the current level are selected.</source>
+        <translation>現在のレベルのフレームが選択されていません。</translation>
+    </message>
+    <message>
         <source>Anchor</source>
         <translation>基準位置</translation>
     </message>

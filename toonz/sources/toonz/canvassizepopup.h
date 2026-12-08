@@ -78,6 +78,7 @@ class CanvasSizePopup final : public DVGui::Dialog {
   DVGui::DoubleLineEdit *m_ySizeFld;
   DVGui::CheckBox *m_relative;
   PeggingWidget *m_pegging;
+  DVGui::CheckBox *m_selectedOnly;
 
   TMeasure *m_xMeasure, *m_yMeasure;
 
