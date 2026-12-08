@@ -140,6 +140,18 @@ int getPixelLength(double measuredLength, TMeasure *measure, double dpi,
 
 //-----------------------------------------------------------------------------
 
+TDimension getNewFrameDim(const TDimension &size, bool relative,
+                          const TDimension &frameDim) {
+  TDimension newDim = size;
+  if (relative) {
+    newDim.lx += frameDim.lx;
+    newDim.ly += frameDim.ly;
+  }
+  return TDimension(std::max(newDim.lx, 1), std::max(newDim.ly, 1));
+}
+
+//-----------------------------------------------------------------------------
+
 TPoint getFramePos(PeggingPositions pegPos, const TDimension &newDim,
                    const TDimension &frameDim) {
   TPoint pos;
@@ -692,32 +704,28 @@ void CanvasSizePopup::onOkBtn() {
   TDimension dim = m_sl->getResolution();
   TPointD dpi    = m_sl->getDpi();
   QString unit   = m_unit->currentData().toString();
-  int newXValue =
-      getPixelLength(m_xSizeFld->getValue(), m_xMeasure, dpi.x, unit);
-  int newYValue =
-      getPixelLength(m_ySizeFld->getValue(), m_yMeasure, dpi.y, unit);
-  bool relative = m_relative->isChecked();
-  newXValue     = relative ? dim.lx + newXValue : newXValue;
-  newYValue     = relative ? dim.ly + newYValue : newYValue;
-  newXValue     = newXValue > 0 ? newXValue : 1;
-  newYValue     = newYValue > 0 ? newYValue : 1;
-
+  TDimension size(
+      getPixelLength(m_xSizeFld->getValue(), m_xMeasure, dpi.x, unit),
+      getPixelLength(m_ySizeFld->getValue(), m_yMeasure, dpi.y, unit));
+  bool relative           = m_relative->isChecked();
   PeggingPositions pegPos = m_pegging->getPeggingPosition();
-  TDimension newDim(newXValue, newYValue);
 
   int i;
   std::vector<TFrameId> fids;
   m_sl->getFids(fids);
 
   QApplication::setOverrideCursor(Qt::WaitCursor);
+  TDimension newLevelDim = dim;
   bool resize = false, crop = false;
   for (const TFrameId &fid : fids) {
     TImageP img  = m_sl->getFullsampledFrame(fid, ImageManager::none);
     TRasterP ras = img ? img->raster() : TRasterP();
     if (!ras) continue;
     TDimension frameDim = ras->getSize();
-    if (frameDim != newDim) resize = true;
-    if (frameDim.lx > newDim.lx || frameDim.ly > newDim.ly) crop = true;
+    TDimension newDim   = getNewFrameDim(size, relative, frameDim);
+    if (fid == fids.front()) newLevelDim = newDim;
+    if (newDim != frameDim) resize = true;
+    if (newDim.lx < frameDim.lx || newDim.ly < frameDim.ly) crop = true;
   }
   QApplication::restoreOverrideCursor();
 
@@ -742,8 +750,9 @@ void CanvasSizePopup::onOkBtn() {
     TToonzImageP ti(img);
 
     if (ri) {
-      TRasterP ras    = ri->getRaster();
-      TRasterP newRas = ras->create(newDim.lx, newDim.ly);
+      TRasterP ras      = ri->getRaster();
+      TDimension newDim = getNewFrameDim(size, relative, ras->getSize());
+      TRasterP newRas   = ras->create(newDim.lx, newDim.ly);
       if (newRas->getPixelSize() < 4)
         memset(newRas->getRawData(), 255,
                newRas->getPixelSize() * newRas->getWrap() * newRas->getLy());
@@ -757,10 +766,11 @@ void CanvasSizePopup::onOkBtn() {
       newImg->setDpi(xdpi, ydpi);
       m_sl->setFrame(fids[i], newImg);
       TUndoManager::manager()->add(
-          new ResizeCanvasUndo(m_sl, fids[i], img, newImg, dim, newDim));
+          new ResizeCanvasUndo(m_sl, fids[i], img, newImg, dim, newLevelDim));
     } else if (ti) {
-      TRasterP ras    = ti->getRaster();
-      TRasterP newRas = ras->create(newDim.lx, newDim.ly);
+      TRasterP ras      = ti->getRaster();
+      TDimension newDim = getNewFrameDim(size, relative, ras->getSize());
+      TRasterP newRas   = ras->create(newDim.lx, newDim.ly);
       newRas->clear();
       newRas->copy(ras, getFramePos(pegPos, newDim, ras->getSize()));
       TRect box;
@@ -771,14 +781,14 @@ void CanvasSizePopup::onOkBtn() {
       newImg->setDpi(xdpi, ydpi);
       m_sl->setFrame(fids[i], newImg);
       TUndoManager::manager()->add(
-          new ResizeCanvasUndo(m_sl, fids[i], img, newImg, dim, newDim));
+          new ResizeCanvasUndo(m_sl, fids[i], img, newImg, dim, newLevelDim));
     } else
       assert(0);
     IconGenerator::instance()->invalidate(m_sl.getPointer(), fids[i]);
     m_sl->touchFrame(fids[i]);
   }
   TUndoManager::manager()->endBlock();
-  m_sl->getProperties()->setImageRes(newDim);
+  m_sl->getProperties()->setImageRes(newLevelDim);
   IconGenerator::instance()->invalidateSceneIcon();
   QApplication::restoreOverrideCursor();
   TApp::instance()->getCurrentLevel()->notifyCanvasSizeChange();
