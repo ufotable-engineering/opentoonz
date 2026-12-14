@@ -41,12 +41,19 @@
 
 namespace {
 
-// Saving removes the files of the level when its resolution changes, so all
-// the frames have to be in memory and flagged to be written back
-void loadFramesAsModified(TXshSimpleLevel *sl) {
-  std::vector<TFrameId> fids;
-  sl->getFids(fids);
-  for (const TFrameId &fid : fids) sl->getFrame(fid, true);
+void setLevelRes(TXshSimpleLevel *sl, const TDimension &res) {
+  // Saving removes the files of the level when its resolution changes, so all
+  // the frames have to be in memory and flagged to be written back
+  if (sl->getResolution() != res) {
+    std::vector<TFrameId> fids;
+    sl->getFids(fids);
+    for (const TFrameId &fid : fids)
+      if (!ImageManager::instance()->isModified(sl->getImageId(fid)))
+        sl->getFrame(fid, true);
+  }
+  sl->getProperties()->setImageRes(res);
+  IconGenerator::instance()->invalidateSceneIcon();
+  TApp::instance()->getCurrentLevel()->notifyCanvasSizeChange();
 }
 
 //-----------------------------------------------------------------------------
@@ -56,22 +63,18 @@ class ResizeCanvasUndo final : public TUndo {
   TFrameId m_fid;
   std::string m_oldImageId, m_newImageId;
   TDimension m_oldDim, m_newDim;
-  bool m_isFirst, m_isLast;
   static int m_idCount;
   int m_undoSize;
 
 public:
   ResizeCanvasUndo(const TXshSimpleLevelP &level, const TFrameId &fid,
                    const TImageP &oldImage, const TImageP &newImage,
-                   const TDimension &oldDim, const TDimension &newDim,
-                   bool isFirst, bool isLast)
+                   const TDimension &oldDim, const TDimension &newDim)
       : TUndo()
       , m_level(level)
       , m_fid(fid)
       , m_oldDim(oldDim)
-      , m_newDim(newDim)
-      , m_isFirst(isFirst)
-      , m_isLast(isLast) {
+      , m_newDim(newDim) {
     m_oldImageId = "ResizeCanvasUndo_oldImage_" + std::to_string(m_idCount);
     m_newImageId = "ResizeCanvasUnd_newImage_" + std::to_string(m_idCount++);
 
@@ -108,12 +111,7 @@ public:
     m_level->setFrame(m_fid, img);
     IconGenerator::instance()->invalidate(m_level.getPointer(), m_fid);
     m_level->touchFrame(m_fid);
-    if (m_isFirst) {
-      if (m_oldDim != m_newDim) loadFramesAsModified(m_level.getPointer());
-      m_level->getProperties()->setImageRes(m_oldDim);
-      IconGenerator::instance()->invalidateSceneIcon();
-      TApp::instance()->getCurrentLevel()->notifyCanvasSizeChange();
-    }
+    if (m_isLastInBlock) setLevelRes(m_level.getPointer(), m_oldDim);
   }
 
   void redo() const override {
@@ -121,12 +119,7 @@ public:
     m_level->setFrame(m_fid, img);
     IconGenerator::instance()->invalidate(m_level.getPointer(), m_fid);
     m_level->touchFrame(m_fid);
-    if (m_isLast) {
-      if (m_oldDim != m_newDim) loadFramesAsModified(m_level.getPointer());
-      m_level->getProperties()->setImageRes(m_newDim);
-      IconGenerator::instance()->invalidateSceneIcon();
-      TApp::instance()->getCurrentLevel()->notifyCanvasSizeChange();
-    }
+    if (m_isLastInRedoBlock) setLevelRes(m_level.getPointer(), m_newDim);
   }
 
   int getSize() const override { return m_undoSize; }
@@ -158,11 +151,7 @@ int getPixelLength(double measuredLength, TMeasure *measure, double dpi,
 
 TDimension getNewFrameDim(const TDimension &size, bool relative,
                           const TDimension &frameDim) {
-  TDimension newDim = size;
-  if (relative) {
-    newDim.lx += frameDim.lx;
-    newDim.ly += frameDim.ly;
-  }
+  TDimension newDim = relative ? size + frameDim : size;
   return TDimension(std::max(newDim.lx, 1), std::max(newDim.ly, 1));
 }
 
@@ -766,22 +755,18 @@ void CanvasSizePopup::onOkBtn() {
   bool relative           = m_relative->isChecked();
   PeggingPositions pegPos = m_pegging->getPeggingPosition();
 
-  int i;
   std::vector<TFrameId> fids;
-  m_sl->getFids(fids);
   if (m_selectedOnly->isChecked()) {
     std::map<TXshLevel *, std::set<TFrameId>> selection;
     getSelectedFrames(selection);
-    const std::set<TFrameId> &selectedFids = selection[m_sl.getPointer()];
-    std::vector<TFrameId> levelFids;
-    levelFids.swap(fids);
-    for (const TFrameId &fid : levelFids)
-      if (selectedFids.count(fid)) fids.push_back(fid);
+    for (const TFrameId &fid : selection[m_sl.getPointer()])
+      if (m_sl->isFid(fid)) fids.push_back(fid);
     if (fids.empty()) {
       DVGui::warning(tr("No frames of the current level are selected."));
       return;
     }
-  }
+  } else
+    m_sl->getFids(fids);
 
   QApplication::setOverrideCursor(Qt::WaitCursor);
   TDimension newLevelDim = dim;
@@ -813,11 +798,10 @@ void CanvasSizePopup::onOkBtn() {
 
   QApplication::setOverrideCursor(Qt::WaitCursor);
   TUndoManager::manager()->beginBlock();
-  for (i = 0; i < (int)fids.size(); i++) {
+  for (int i = 0; i < (int)fids.size(); i++) {
     TImageP img = m_sl->getFrame(fids[i], true);
     TRasterImageP ri(img);
     TToonzImageP ti(img);
-    bool isFirst = i == 0, isLast = i == (int)fids.size() - 1;
 
     if (ri) {
       TRasterP ras      = ri->getRaster();
@@ -835,8 +819,8 @@ void CanvasSizePopup::onOkBtn() {
       ri->getDpi(xdpi, ydpi);
       newImg->setDpi(xdpi, ydpi);
       m_sl->setFrame(fids[i], newImg);
-      TUndoManager::manager()->add(new ResizeCanvasUndo(
-          m_sl, fids[i], img, newImg, dim, newLevelDim, isFirst, isLast));
+      TUndoManager::manager()->add(
+          new ResizeCanvasUndo(m_sl, fids[i], img, newImg, dim, newLevelDim));
     } else if (ti) {
       TRasterP ras      = ti->getRaster();
       TDimension newDim = getNewFrameDim(size, relative, ras->getSize());
@@ -850,19 +834,16 @@ void CanvasSizePopup::onOkBtn() {
       ti->getDpi(xdpi, ydpi);
       newImg->setDpi(xdpi, ydpi);
       m_sl->setFrame(fids[i], newImg);
-      TUndoManager::manager()->add(new ResizeCanvasUndo(
-          m_sl, fids[i], img, newImg, dim, newLevelDim, isFirst, isLast));
+      TUndoManager::manager()->add(
+          new ResizeCanvasUndo(m_sl, fids[i], img, newImg, dim, newLevelDim));
     } else
       assert(0);
     IconGenerator::instance()->invalidate(m_sl.getPointer(), fids[i]);
     m_sl->touchFrame(fids[i]);
   }
   TUndoManager::manager()->endBlock();
-  if (newLevelDim != dim) loadFramesAsModified(m_sl.getPointer());
-  m_sl->getProperties()->setImageRes(newLevelDim);
-  IconGenerator::instance()->invalidateSceneIcon();
+  setLevelRes(m_sl.getPointer(), newLevelDim);
   QApplication::restoreOverrideCursor();
-  TApp::instance()->getCurrentLevel()->notifyCanvasSizeChange();
 }
 
 //=============================================================================
