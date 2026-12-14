@@ -42,8 +42,7 @@
 namespace {
 
 void setLevelRes(TXshSimpleLevel *sl, const TDimension &res) {
-  // Saving removes the files of the level when its resolution changes, so all
-  // the frames have to be in memory and flagged to be written back
+  // Saving rewrites all the frames of a level whose resolution has changed
   if (sl->getResolution() != res) {
     std::vector<TFrameId> fids;
     sl->getFids(fids);
@@ -653,7 +652,7 @@ void CanvasSizePopup::showEvent(QShowEvent *e) {
   m_ySizeFld->setValue(dimLy);
   m_pegging->resetWidget();
   m_selectedOnly->setChecked(false);
-  // Toonz raster levels keep a single resolution for all their frames
+  // Toonz raster levels have a single resolution
   m_selectedOnly->setEnabled(m_sl->getType() == OVL_XSHLEVEL);
 }
 
