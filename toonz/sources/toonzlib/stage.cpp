@@ -661,7 +661,9 @@ void StageBuilder::addCellWithOnionSkin(PlayerSet &players, ToonzScene *scene,
       // draw current working frame
       if (!cell.isEmpty()) {
         m_shiftTraceGhostId = TRACED;
-        addCell(players, scene, xsh, row, col, level, subSheetColIndex);
+        if (!m_onionSkinMask.isCurrentDrawingHidden() ||
+            m_onionSkinMask.getGhostFlipKey() == Qt::Key_F2)
+          addCell(players, scene, xsh, row, col, level, subSheetColIndex);
         m_shiftTraceGhostId = NO_GHOST;
       }
     }
@@ -847,6 +849,7 @@ void StageBuilder::addSimpleLevelFrame(PlayerSet &players,
       // draw the first ghost
       if (previousOffset != 0) addGhost(0, row + previousOffset);
       if (forwardOffset != 0) addGhost(1, row + forwardOffset);
+      if (m_onionSkinMask.isCurrentDrawingHidden()) return;
     }
   }
   // Onion Skin

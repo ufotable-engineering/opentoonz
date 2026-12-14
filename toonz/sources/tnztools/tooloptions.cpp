@@ -3086,6 +3086,8 @@ ShiftTraceSettingsPane::ShiftTraceSettingsPane(QWidget *parent)
   subToggleLayout->setSpacing(12);
   subToggleLayout->addWidget(newCommandCheckBox(MI_ShowShiftOrigin, this), 0);
   subToggleLayout->addWidget(newCommandCheckBox(MI_NoShift, this), 0);
+  subToggleLayout->addWidget(newCommandCheckBox(MI_HideCurrentDrawing, this),
+                             0);
   subToggleLayout->addStretch(1);
   layout->addLayout(subToggleLayout);
 

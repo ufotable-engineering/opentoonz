@@ -7995,6 +7995,10 @@ or you may delete necessary files for it.</source>
         <translation>オフセット前の画像も表示</translation>
     </message>
     <message>
+        <source>Hide Current Drawing</source>
+        <translation>現在の画像を隠す</translation>
+    </message>
+    <message>
         <source>&amp;Locator</source>
         <translation>ロケーター (&amp;L)</translation>
     </message>
