@@ -1506,6 +1506,7 @@ QMenuBar *StackedMenuBar::createFullMenuBar() {
   viewMenu->addSeparator();
   addMenuItem(viewMenu, MI_ShiftTrace);
   addMenuItem(viewMenu, MI_ShowShiftOrigin);
+  addMenuItem(viewMenu, MI_HideCurrentDrawing);
   addMenuItem(viewMenu, MI_EditShift);
   addMenuItem(viewMenu, MI_NoShift);
   addMenuItem(viewMenu, MI_ResetShift);
