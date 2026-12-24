@@ -53,6 +53,7 @@ private:
   int m_row[2];
   TAffine m_aff[2];
   TAffine m_baseAff[2];
+  TAffine m_alignedAff[2];
   TPointD m_center[2];
 
   TAffine m_oldAff;
@@ -69,6 +70,8 @@ private:
   double m_bend;
   // Position of p2 along the trajectory (0 = p0, 1 = p1)
   double m_ratio;
+  // m_bend per chord length
+  double m_curvature;
 
   TPointD chordNormal() const;
   TPointD arcApex() const;

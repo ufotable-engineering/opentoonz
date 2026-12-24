@@ -72,7 +72,8 @@ ShiftTraceTool::ShiftTraceTool()
     , m_snapDivision(0)
     , m_snapNumerator(0)
     , m_bend(0)
-    , m_ratio(0.5) {
+    , m_ratio(0.5)
+    , m_curvature(0) {
   bind(TTool::AllTargets);  // Deals with tool deactivation internally
   m_prop.bind(m_straightTrajectory);
   m_prop.bind(m_rotateAlongArc);
@@ -102,10 +103,11 @@ void ShiftTraceTool::clearData() {
 
   m_box = TRectD();
   for (int i = 0; i < 2; i++) {
-    m_row[i]     = -1;
-    m_aff[i]     = TAffine();
-    m_baseAff[i] = TAffine();
-    m_center[i]  = TPointD();
+    m_row[i]        = -1;
+    m_aff[i]        = TAffine();
+    m_baseAff[i]    = TAffine();
+    m_alignedAff[i] = TAffine();
+    m_center[i]     = TPointD();
   }
 }
 
@@ -304,24 +306,30 @@ void ShiftTraceTool::updateSnapRatioText() {
 // Compute m_aff[0] and m_aff[1] according to the current curve
 //
 void ShiftTraceTool::updateCurveAffs() {
-  if (m_curveStatus != ThreePointsCurve) {
-    m_aff[0] = m_baseAff[0];
-    m_aff[1] = m_baseAff[1];
-  } else {
-    double phi0 = 0, phi1 = 0;
-    Trajectory t = getTrajectory();
-    if (m_rotateAlongArc.getValue() && t.isArc) {
-      TPointD v0 = normalize(m_p0 - t.center);
-      TPointD v1 = normalize(m_p1 - t.center);
-      TPointD v2 = normalize(m_p2 - t.center);
-      TPointD u0(-v0.y, v0.x);
-      TPointD u1(-v1.y, v1.x);
-      phi0 = atan2((v2 * u0), (v2 * v0)) * 180.0 / 3.1415;
-      phi1 = atan2((v2 * u1), (v2 * v1)) * 180.0 / 3.1415;
+  if (m_curveStatus != ThreePointsCurve) return;
+  if (m_alignFromCurrentPositions.getValue()) {
+    // The current drawing does not follow the ghosts moved by hand
+    const TPointD points[2] = {m_p0, m_p1};
+    for (int i = 0; i < 2; i++) {
+      if (m_aff[i] != m_alignedAff[i])
+        m_baseAff[i] = m_baseAff[i] * m_alignedAff[i].inv() * m_aff[i];
+      m_baseAff[i] = m_baseAff[i].place(points[i], points[i]);
     }
-    m_aff[0] = TTranslation(m_p2 - m_p0) * TRotation(m_p0, phi0) * m_baseAff[0];
-    m_aff[1] = TTranslation(m_p2 - m_p1) * TRotation(m_p1, phi1) * m_baseAff[1];
   }
+  double phi0 = 0, phi1 = 0;
+  Trajectory t = getTrajectory();
+  if (m_rotateAlongArc.getValue() && t.isArc) {
+    TPointD v0 = normalize(m_p0 - t.center);
+    TPointD v1 = normalize(m_p1 - t.center);
+    TPointD v2 = normalize(m_p2 - t.center);
+    TPointD u0(-v0.y, v0.x);
+    TPointD u1(-v1.y, v1.x);
+    phi0 = atan2((v2 * u0), (v2 * v0)) * 180.0 / 3.1415;
+    phi1 = atan2((v2 * u1), (v2 * v1)) * 180.0 / 3.1415;
+  }
+  m_aff[0] = TTranslation(m_p2 - m_p0) * TRotation(m_p0, phi0) * m_baseAff[0];
+  m_aff[1] = TTranslation(m_p2 - m_p1) * TRotation(m_p1, phi1) * m_baseAff[1];
+  for (int i = 0; i < 2; i++) m_alignedAff[i] = m_aff[i];
 }
 
 void ShiftTraceTool::updateCurveCenters() {
@@ -342,7 +350,10 @@ void ShiftTraceTool::updateGhost() {
   trajectory.m_p1      = m_p1;
   trajectory.m_bend    = m_bend;
   trajectory.m_ratio   = m_ratio;
-  for (int i = 0; i < 2; i++) trajectory.m_baseAff[i] = m_baseAff[i];
+  for (int i = 0; i < 2; i++) {
+    trajectory.m_baseAff[i]    = m_baseAff[i];
+    trajectory.m_alignedAff[i] = m_alignedAff[i];
+  }
   osm.setShiftTraceTrajectory(trajectory);
   m_maskAlignment = osm.getShiftTraceAlignment();
   TTool::getApplication()->getCurrentOnionSkin()->setOnionSkinMask(osm);
@@ -356,19 +367,20 @@ void ShiftTraceTool::loadGhosts() {
   const OnionSkinMask::ShiftTraceTrajectory &trajectory =
       m_maskAlignment.m_trajectory;
   for (int i = 0; i < 2; i++) {
-    m_aff[i]     = m_maskAlignment.m_ghostAff[i];
-    m_baseAff[i] = trajectory.m_baseAff[i];
-    m_center[i]  = m_maskAlignment.m_ghostCenter[i];
+    m_aff[i]        = m_maskAlignment.m_ghostAff[i];
+    m_baseAff[i]    = trajectory.m_baseAff[i];
+    m_alignedAff[i] = trajectory.m_alignedAff[i];
+    m_center[i]     = m_maskAlignment.m_ghostCenter[i];
   }
+  m_p0          = trajectory.m_p0;
+  m_p1          = trajectory.m_p1;
+  m_bend        = trajectory.m_bend;
+  m_ratio       = trajectory.m_ratio;
   m_curveStatus = NoCurve;
   if (!trajectory.m_isValid ||
       !Preferences::instance()->isShiftAndTraceAlignmentPerFrameEnabled())
     return;
   m_curveStatus = ThreePointsCurve;
-  m_p0          = trajectory.m_p0;
-  m_p1          = trajectory.m_p1;
-  m_bend        = trajectory.m_bend;
-  m_ratio       = trajectory.m_ratio;
   m_p2          = trajectoryPoint(m_ratio);
 }
 
@@ -786,12 +798,18 @@ void ShiftTraceTool::leftButtonDown(const TPointD &pos, const TMouseEvent &e) {
 void ShiftTraceTool::leftButtonDrag(const TPointD &pos, const TMouseEvent &e) {
   if (m_gadget == NoGadget || m_gadget == NoGadget_InBox) {
     if (norm(pos - m_oldPos) > 10 * getPixelSize()) {
+      if (m_alignFromCurrentPositions.getValue()) {
+        double chord = norm(m_p1 - m_p0);
+        m_curvature  = chord > 0 ? m_bend / chord : 0;
+      } else {
+        m_curvature = 0;
+        m_ratio     = 0.5;
+        for (int i = 0; i < 2; i++)
+          m_aff[i] = m_baseAff[i] = m_alignedAff[i] = TAffine();
+      }
       m_curveStatus = TwoPointsCurve;
       m_p0          = m_oldPos;
       m_gadget      = CurveP1Gadget;
-      for (int i = 0; i < 2; i++)
-        m_baseAff[i] =
-            m_alignFromCurrentPositions.getValue() ? m_aff[i] : TAffine();
     }
   }
 
@@ -861,8 +879,11 @@ void ShiftTraceTool::leftButtonDrag(const TPointD &pos, const TMouseEvent &e) {
 void ShiftTraceTool::leftButtonUp(const TPointD &pos, const TMouseEvent &) {
   if (CurveP0Gadget <= m_gadget && m_gadget <= CurvePmGadget) {
     if (m_curveStatus == TwoPointsCurve) {
-      m_bend        = 0;
-      m_ratio       = snapOrJump(0.5);
+      // The ghosts may be shown away from the original drawings
+      m_p0          = m_aff[0].inv() * m_p0;
+      m_p1          = m_aff[1].inv() * m_p1;
+      m_bend        = m_curvature * norm(m_p1 - m_p0);
+      m_ratio       = snapOrJump(m_ratio);
       m_p2          = trajectoryPoint(m_ratio);
       m_curveStatus = ThreePointsCurve;
       updateCurveAffs();
