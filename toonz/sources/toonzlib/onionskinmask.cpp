@@ -236,7 +236,12 @@ void OnionSkinMask::resetShiftTraceGhost(int index) {
   assert(0 <= index && index < 2);
   m_shiftTrace.m_ghostAff[index]    = TAffine();
   m_shiftTrace.m_ghostCenter[index] = TPointD();
-  m_shiftTrace.m_trajectory         = ShiftTraceTrajectory();
+  int other                         = 1 - index;
+  ShiftTraceTrajectory trajectory;
+  trajectory.m_baseAff[other] = m_shiftTrace.m_trajectory.m_baseAff[other];
+  trajectory.m_alignedAff[other] =
+      m_shiftTrace.m_trajectory.m_alignedAff[other];
+  m_shiftTrace.m_trajectory = trajectory;
 }
 
 //***************************************************************************

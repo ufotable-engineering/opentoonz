@@ -51,11 +51,15 @@ public:
     TPointD m_p0, m_p1;
     double m_bend = 0, m_ratio = 0.5;
     TAffine m_baseAff[2];
+    //! The ghosts before any move by hand
+    TAffine m_alignedAff[2];
 
     bool operator==(const ShiftTraceTrajectory &t) const {
       return m_isValid == t.m_isValid && m_p0 == t.m_p0 && m_p1 == t.m_p1 &&
              m_bend == t.m_bend && m_ratio == t.m_ratio &&
-             m_baseAff[0] == t.m_baseAff[0] && m_baseAff[1] == t.m_baseAff[1];
+             m_baseAff[0] == t.m_baseAff[0] && m_baseAff[1] == t.m_baseAff[1] &&
+             m_alignedAff[0] == t.m_alignedAff[0] &&
+             m_alignedAff[1] == t.m_alignedAff[1];
     }
   };
 
