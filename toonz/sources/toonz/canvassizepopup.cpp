@@ -652,8 +652,9 @@ void CanvasSizePopup::showEvent(QShowEvent *e) {
   m_ySizeFld->setValue(dimLy);
   m_pegging->resetWidget();
   m_selectedOnly->setChecked(false);
-  // Toonz raster levels have a single resolution
-  m_selectedOnly->setEnabled(m_sl->getType() == OVL_XSHLEVEL);
+  // Toonz raster levels and movies have a single resolution
+  m_selectedOnly->setEnabled(m_sl->getType() == OVL_XSHLEVEL &&
+                             m_sl->getPath().getDots() == "..");
 }
 
 //-----------------------------------------------------------------------------
